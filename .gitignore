@@ -1,0 +1,6 @@
+.build/
+.DS_Store
+.claude/
+# prototype binary and raw Bluetooth logs (contain nearby device names and addresses)
+proto/bt
+proto/*.log
