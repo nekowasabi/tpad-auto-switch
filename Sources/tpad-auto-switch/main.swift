@@ -28,6 +28,30 @@ func switchTrackpad(_ trackpad: Trackpad, daemonRunning: Bool) throws {
         : "この Mac につなぎました")
 }
 
+// Private libsystem call (used by LLDB and Chromium); no public API disclaims responsibility.
+@_silgen_name("responsibility_spawnattrs_setdisclaim")
+func responsibilitySpawnattrsSetdisclaim(_ attr: UnsafeMutablePointer<posix_spawnattr_t?>, _ disclaim: Int32) -> Int32
+
+let disclaimedKey = "TPAD_AUTO_SWITCH_DISCLAIMED"
+
+/// Run from a terminal, TCC checks the terminal's Info.plist for the Bluetooth usage description and aborts us.
+/// Respawning with responsibility disclaimed makes TCC use the Info.plist embedded in this binary.
+func respawnDisclaimed() throws -> Never {
+    guard let path = Bundle.main.executablePath else { throw AppError("実行ファイルの場所を取得できません") }
+    var attr: posix_spawnattr_t?
+    posix_spawnattr_init(&attr)
+    defer { posix_spawnattr_destroy(&attr) }
+    _ = responsibilitySpawnattrsSetdisclaim(&attr, 1)
+    setenv(disclaimedKey, "1", 1)
+    var pid = pid_t()
+    let code = posix_spawn(&pid, path, nil, &attr, CommandLine.unsafeArgv, environ)
+    guard code == 0 else { throw AppError("再起動に失敗しました（posix_spawn \(code)）") }
+    var status: Int32 = 0
+    while waitpid(pid, &status, 0) == -1 && errno == EINTR {}
+    let signal = status & 0x7f
+    exit(signal == 0 ? (status >> 8) & 0xff : 128 + signal)
+}
+
 func run() throws {
     guard CommandLine.arguments.count == 2, let command = Command(rawValue: CommandLine.arguments[1]) else {
         throw AppError("使い方: tpad-auto-switch start|stop|restart|switch|status|daemon")
@@ -46,6 +70,7 @@ func run() throws {
     if command == .start { return try agent.start() }
     if command == .restart { try agent.stop(); return try agent.start() }
 
+    if command != .daemon && ProcessInfo.processInfo.environment[disclaimedKey] == nil { try respawnDisclaimed() }
     let trackpad = try Trackpad(config.device)
     switch command {
     case .daemon: return Daemon(trackpad).run(interval: config.retryIntervalSeconds)
