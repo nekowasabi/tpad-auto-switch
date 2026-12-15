@@ -20,4 +20,11 @@ fail "IOBluetooth's isConnected() is also true while a connection is being tried
 fail "only Trackpad.swift may import IOBluetooth: add what you need to struct Trackpad" \
   "$(git grep --untracked -nE '^import IOBluetooth' -- '*.swift' | grep -v '^Sources/tpad-auto-switch/Trackpad.swift:')"
 
+fail "tests and VERIFICATION.md differ (<: add a row for this test, >: no such test)" \
+  "$(diff <(git grep --untracked -hoE 'func test[A-Za-z0-9_]+' -- Tests | sed 's/func //' | sort -u) \
+          <(grep -oE 'test[A-Z][A-Za-z0-9_]+' VERIFICATION.md | sort -u) | grep '^[<>]')"
+fail "actions in the Next of spec/TpadAutoSwitch.tla without a row in the transition table of VERIFICATION.md" \
+  "$(sed -n '/^Next ==/,/^$/p' spec/TpadAutoSwitch.tla | grep -oE '[A-Z][A-Za-z]+\(m\)' | sed 's/(m)//' |
+    while read -r action; do grep -qE "^\|[^|]*[ /]$action [^|]*\|" VERIFICATION.md || echo "$action"; done)"
+
 exit $failed

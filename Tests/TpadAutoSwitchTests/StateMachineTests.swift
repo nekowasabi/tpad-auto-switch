@@ -46,6 +46,8 @@ final class StateMachineTests: XCTestCase {
                  (.lock, .none), (.retryTick, .none),
                  (.handOverIfIdle, .release), (.disconnected, .none), (.retryTick, .none), (.handOverIfIdle, .none),
                  (.unlock, .connect), (.connected, .none)])
+        var asleep = StateMachine()
+        run(&asleep, [(.unlock, .connect), (.connected, .none), (.willSleep, .none), (.handOverIfIdle, .release)])
         var waiting = StateMachine()
         run(&waiting, [(.handOverIfIdle, .none), (.retryTick, .none)])
     }

@@ -2,7 +2,7 @@
 
 A はいまトラックパッドを使っている Mac、B は移動先。内蔵トラックパッドか別の入力機器を使える状態にする。実験中は USB ケーブルを抜き、Bluetooth 設定での再登録をしない。ペアリングの解除とやり直しは daemon が行う。手でやり直すと、自動で移れたか判定できなくなる。
 
-`make help` で使えるコマンドを一覧できる。`make` だけで、テストのあと CLI を `~/.local/bin` にインストールし、daemon を再起動する。以後は `tpad-auto-switch` を直接実行する。手で切り替えるときは、持っている Mac、使いたい Mac の順に `tpad-auto-switch switch` を実行する。
+`make help` で使えるコマンドを一覧できる。`make` だけで、テストのあと CLI を `~/.local/bin` にインストールし、daemon を再起動する。以後は `tpad-auto-switch` を直接実行する。手で切り替えるときは、使いたい Mac でだけ `tpad-auto-switch switch` を実行する。
 
 ## 両機で準備する
 
@@ -74,6 +74,6 @@ tpad-auto-switch stop
 launchctl print "gui/$(id -u)/local.tpad-auto-switch"
 ```
 
-最後のコマンドでサービスが見つからなければ解除済み。設定とログ、現在の接続は残す。必要なら daemon を start したうえで、接続中の Mac、使う Mac の順に `tpad-auto-switch switch` を実行する。戻せなければ使う Mac に USB ケーブルで接続する。
+最後のコマンドでサービスが見つからなければ解除済み。設定とログ、現在の接続は残す。必要なら両機で daemon を start したうえで、使う Mac で `tpad-auto-switch switch` を実行する。戻せなければ使う Mac に USB ケーブルで接続する。
 
 全項目の合格条件は [検証表](VERIFICATION.md) を参照。

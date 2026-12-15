@@ -62,13 +62,12 @@ daemon はインストールした `~/.local/bin/tpad-auto-switch` を実行し�
 | `spec/TpadAutoSwitch.tla` | TLA+ の仕様。排他性・先客の維持・頼まれたあとの解放・再取得・switch で手放したあと取り返さないことを検査 |
 | `VERIFICATION.md` | 検証項目と、TLA+ の性質・テスト・実機手順の対応表 |
 | `VERIFY.md` | 2台の Mac で動作を確かめる手順と、元に戻す手順 |
-| `DESIGN.md` | 設計案と実験結果 |
+| `DESIGN.md` | 実測した機器の挙動、設計の決定、却下した案 |
 | `scripts/check.sh` | コンパイラでは止められない誤りの検査。`make check` で実行する |
 
 ## まだ確かめていないこと
 
 - 使用中の Mac へ、ロックした Mac から自動で移るか（2台での実測）
-- 両方向の `switch` を続けて実行したときの安定性
 
 ## 元に戻す
 

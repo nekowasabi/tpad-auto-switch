@@ -21,6 +21,8 @@ A と B は同じトラックパッドを登録した Mac。以下は合格条�
 | 別の Mac の switch で手放す | YieldReleases, YieldNoRetake | testHandOverReleasesOnlyWhenConnected | 同じネットワークの B で switch。A がつないでいれば切断し、ロック解除かスリープ復帰まで取り返さない。つないでいなければ何もしない |
 | switch で取りに行く | SoloProgress | testToggleWhileDisconnectedConnectsNow | A が手放したあと B で switch。周期を待たずに接続を試みる。ロック中の switch は何もしない |
 | 自分の合図を無視 | モデル外 | testRequestIsAcceptedOnlyFromAnotherMacForTheSameDevice | B で switch。B 自身の合図が遅れて届いても、B は手放さない |
+| 手放しの失敗 | モデル外（切断命令の失敗） | testFailedReleaseRetriesOnTick | 再現手順なし。単体テストで確認 |
+| 失敗の理由の表示 | モデル外 | testLastResultIsTheLastFinishedAttempt | B でトラックパッドの電源を切って switch。daemon の最後の結果と対処が表示される |
 | 設定 | モデル外 | testDeviceOnlyUsesDefaultRetryInterval, testReadsBothKeysWithCommentsBlankLinesAndQuotes, testRejectsInvalidInput | 両機で同じアドレスを使う。未指定の間隔は10秒。設定なし、不正な値、未知・重複キーは status が理由を表示して非0終了する |
 | 開始と停止 | モデル外 | 対象外 | 両機で start 後にログを確認し、restart で pid が変わり、stop 後に常駐が止まることを確認する |
 
@@ -28,11 +30,10 @@ A と B は同じトラックパッドを登録した Mac。以下は合格条�
 
 ```sh
 everystate spec/TpadAutoSwitch.tla
-everystate -json -dump dot,actionlabels /tmp/tpad-auto-switch-full.dot spec/TpadAutoSwitch.tla
 swift test
 ```
 
-[状態遷移図](spec/TpadAutoSwitch.dot) は全体の DOT 出力を A の状態に絞り、同じ遷移をまとめ、変化のない辺を省いたもの。2台分の144状態から1台分の13状態・40遷移が得られる。各辺の名前は遷移前後の差と [TpadAutoSwitch.tla](spec/TpadAutoSwitch.tla) から復元した。この DOT は switch と合図を加える前の仕様から作ったもので、更新していない。下図は現在の動きの要約で、ロックと睡眠を「使用停止」、手放す合図とその Mac での switch を「依頼」にまとめた。
+下図は現在の動きの要約で、ロックと睡眠を「使用停止」、手放す合図とその Mac での switch を「依頼」にまとめた。
 
 ```mermaid
 stateDiagram-v2
