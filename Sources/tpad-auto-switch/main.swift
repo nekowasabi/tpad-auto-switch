@@ -19,14 +19,14 @@ func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) t
     if !wasConnected {
         do {
             try Peer.requestRelease(of: device)
-            Thread.sleep(forTimeInterval: 1.5) // the holder disconnects in about 1 s; connecting earlier only times out
+            Thread.sleep(forTimeInterval: 1.5) // the holder unpairs in about 1 s; pairing earlier is refused
         } catch {
             FileHandle.standardError.write(Data("tpad-auto-switch: \(error.localizedDescription)\n".utf8))
         }
     }
     DistributedNotificationCenter.default().postNotificationName(switchNotification, object: nil, deliverImmediately: true)
-    // connect can take ~15 s to time out when another Mac holds the trackpad
-    guard waitFor(trackpad, connected: !wasConnected, seconds: 20) else {
+    // an attempt already running can take ~25 s to fail, then the next tick tries again
+    guard waitFor(trackpad, connected: !wasConnected, seconds: 45) else {
         throw AppError(wasConnected
             ? "デーモンが手放しませんでした。ログ（make log）を確かめてください"
             : "つなげませんでした。つないでいる Mac が同じネットワークにいないなら、その Mac で switch を実行してください")
