@@ -25,6 +25,14 @@ struct LaunchAgent {
         return command.terminationStatus
     }
 
+    /// The result of the daemon's last finished attempt. The CLI shows this instead of guessing why a switch failed.
+    var lastResult: String { Self.lastResult(in: (try? String(contentsOf: log, encoding: .utf8)) ?? "") }
+
+    static func lastResult(in log: String) -> String {
+        // only a finished attempt ends in " connected=…"; an ignored event logs "result=connected=…"
+        log.split(separator: "\n").last { $0.contains(" connected=") }.map(String.init) ?? "記録がありません"
+    }
+
     var running: Bool { (try? launchctl(["print", "\(domain)/\(label)"], quiet: true)) == 0 }
 
     /// Refuses to touch a plist at our path that this tool did not write.

@@ -13,8 +13,8 @@ func waitFor(_ trackpad: Trackpad, connected target: Bool, seconds: Double) -> B
     return trackpad.connected == target
 }
 
-func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) throws {
-    guard daemonRunning else { throw AppError("デーモンが動いていません。先に start を実行してください") }
+func switchTrackpad(_ trackpad: Trackpad, device: String, agent: LaunchAgent) throws {
+    guard agent.running else { throw AppError("デーモンが動いていません。先に start を実行してください") }
     let wasConnected = trackpad.connected
     if !wasConnected {
         do {
@@ -26,11 +26,7 @@ func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) t
     DistributedNotificationCenter.default().postNotificationName(switchNotification, object: nil, deliverImmediately: true)
     // an attempt already running can take ~25 s to fail, then the next tick tries again
     guard waitFor(trackpad, connected: !wasConnected, seconds: 45) else {
-        throw AppError(wasConnected
-            ? "デーモンが手放しませんでした。ログ（make log）を確かめてください"
-            : trackpad.paired
-            ? "つなげませんでした。この Mac に古い鍵が残っている可能性があります。トラックパッドの電源が入っていて、ほかの Mac も手放しているなら、システム設定の Bluetooth でこのトラックパッドの登録を解除し、もう一度 switch を実行してください"
-            : "つなげませんでした。つないでいる Mac が同じネットワークにいないなら、その Mac で switch を実行してください")
+        throw AppError("\(wasConnected ? "手放せませんでした" : "つなげませんでした")。デーモンの最後の結果:\n\(agent.lastResult)")
     }
     print(wasConnected
         ? "手放しました。次のロック解除かスリープ復帰まで、この Mac はつなぎ直しません"
@@ -83,7 +79,7 @@ func run() throws {
     let trackpad = try Trackpad(config.device)
     switch command {
     case .daemon: return Daemon(trackpad, device: config.device).run(interval: config.retryIntervalSeconds)
-    case .switch: try switchTrackpad(trackpad, device: config.device, daemonRunning: agent.running)
+    case .switch: try switchTrackpad(trackpad, device: config.device, agent: agent)
     default: break
     }
     print("device=\(config.device) paired=\(trackpad.paired) connected=\(trackpad.connected) daemon=\(agent.running ? "running" : "stopped")")

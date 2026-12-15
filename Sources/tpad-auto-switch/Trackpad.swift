@@ -42,12 +42,16 @@ struct Trackpad {
         if paired {
             // An unreachable trackpad may still hold our key, so keep it: only a USB cable could pair again without it.
             let code = device.openConnection()
-            guard code == 0 else { throw AppError("IOBluetooth(\(code))") }
+            guard code == 0 else {
+                throw AppError("IOBluetooth(\(code)) 登録済みのトラックパッドに接続できません。電源を確かめてください。別の Mac と USB でペアリングしたあとなら、システム設定の Bluetooth で登録を解除してください")
+            }
             if wait(for: true, seconds: 5) { return }
             try unpair() // reachable but not usable: another Mac has paired since, so our key is stale
         }
         let code = Pairing().run(device)
-        guard code == 0 else { throw AppError("ペアリング(\(code))") }
+        guard code == 0 else {
+            throw AppError("ペアリング(\(code)) トラックパッドが応じません。別の Mac がつないだままか、手放されてから時間がたっています。後者なら電源を入れ直してください")
+        }
         guard wait(for: true, seconds: 10) else { throw AppError("接続状態の変更を確認できません") }
     }
 

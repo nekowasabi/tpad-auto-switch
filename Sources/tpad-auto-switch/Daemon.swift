@@ -72,7 +72,11 @@ final class Daemon {
             let result: String
             do {
                 // Not paired means another Mac may hold it. If the network is down, still try: the trackpad may be free.
-                if action == .connect && !self.trackpad.paired { try? Peer.ask(.releaseIfIdle, of: self.device) }
+                if action == .connect && !self.trackpad.paired {
+                    do { try Peer.ask(.releaseIfIdle, of: self.device) } catch {
+                        DispatchQueue.main.async { self.log("ask", action, "\(error)") }
+                    }
+                }
                 try self.trackpad.setConnected(action == .connect)
                 result = "ok"
             } catch {
