@@ -63,7 +63,7 @@ daemon はインストールした `~/.local/bin/tpad-auto-switch` を実行し�
 | `VERIFICATION.md` | 検証項目と、TLA+ の性質・テスト・実機手順の対応表 |
 | `VERIFY.md` | 2台の Mac で動作を確かめる手順と、元に戻す手順 |
 | `DESIGN.md` | 設計案と実験結果 |
-| `proto/` | 1台で接続と切断を試した使い捨ての試作と記録 |
+| `scripts/check.sh` | コンパイラでは止められない誤りの検査。`make check` で実行する |
 
 ## まだ確かめていないこと
 

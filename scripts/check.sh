@@ -15,4 +15,9 @@ fail() {
 fail "real Bluetooth address: use AA-BB-CC-DD-EE-FF (or AA-BB-CC-DD-EE-xx)" \
   "$(git grep --untracked -noIE '([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}' | grep -viE ':AA[:-]BB[:-]CC[:-]DD[:-]EE[:-]')"
 
+fail "IOBluetooth's isConnected() is also true while a connection is being tried: use Trackpad.connected" \
+  "$(git grep --untracked -nE '\.isConnected\(' -- '*.swift')"
+fail "only Trackpad.swift may import IOBluetooth: add what you need to struct Trackpad" \
+  "$(git grep --untracked -nE '^import IOBluetooth' -- '*.swift' | grep -v '^Sources/tpad-auto-switch/Trackpad.swift:')"
+
 exit $failed
