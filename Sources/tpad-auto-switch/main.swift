@@ -18,8 +18,7 @@ func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) t
     let wasConnected = trackpad.connected
     if !wasConnected {
         do {
-            try Peer.requestRelease(of: device)
-            Thread.sleep(forTimeInterval: 1.5) // the holder unpairs in about 1 s; pairing earlier is refused
+            try Peer.ask(.release, of: device)
         } catch {
             FileHandle.standardError.write(Data("tpad-auto-switch: \(error.localizedDescription)\n".utf8))
         }
@@ -29,6 +28,8 @@ func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) t
     guard waitFor(trackpad, connected: !wasConnected, seconds: 45) else {
         throw AppError(wasConnected
             ? "デーモンが手放しませんでした。ログ（make log）を確かめてください"
+            : trackpad.paired
+            ? "つなげませんでした。この Mac に古い鍵が残っている可能性があります。トラックパッドの電源が入っていて、ほかの Mac も手放しているなら、システム設定の Bluetooth でこのトラックパッドの登録を解除し、もう一度 switch を実行してください"
             : "つなげませんでした。つないでいる Mac が同じネットワークにいないなら、その Mac で switch を実行してください")
     }
     print(wasConnected
@@ -81,7 +82,7 @@ func run() throws {
     if command != .daemon && ProcessInfo.processInfo.environment[disclaimedKey] == nil { try respawnDisclaimed() }
     let trackpad = try Trackpad(config.device)
     switch command {
-    case .daemon: return Daemon(trackpad).run(interval: config.retryIntervalSeconds, device: config.device)
+    case .daemon: return Daemon(trackpad, device: config.device).run(interval: config.retryIntervalSeconds)
     case .switch: try switchTrackpad(trackpad, device: config.device, daemonRunning: agent.running)
     default: break
     }

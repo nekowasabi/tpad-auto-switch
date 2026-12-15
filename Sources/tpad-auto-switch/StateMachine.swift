@@ -5,6 +5,8 @@ struct StateMachine {
         case toggle
         /// Another Mac on the LAN ran `switch`: hand the trackpad over if this Mac holds it, otherwise ignore.
         case handOver
+        /// Another Mac in use wants the trackpad: hand it over only if this Mac holds it and is locked or asleep.
+        case handOverIfIdle
     }
 
     enum Action {
@@ -30,6 +32,9 @@ struct StateMachine {
         case .handOver:
             guard connected else { return .none }
             yielded = true
+        case .handOverIfIdle:
+            guard connected, locked || sleeping else { return .none }
+            yielded = true
         case .connected:
             connected = true
             let failedRelease = pending == .release
@@ -43,9 +48,11 @@ struct StateMachine {
         }
 
         guard pending == .none else { return .none }
-        if locked || sleeping || yielded {
+        // A locked or sleeping Mac keeps the trackpad until someone asks: once unpaired and left alone,
+        // the trackpad stops answering and needs its power switch.
+        if yielded {
             pending = connected ? .release : .none
-        } else {
+        } else if !locked && !sleeping {
             pending = connected ? .none : .connect
         }
         return pending

@@ -8,15 +8,17 @@ func screenUnlocked() -> Bool {
 
 final class Daemon {
     private let trackpad: Trackpad
+    private let device: String
     private var machine = StateMachine()
     private let clock = ISO8601DateFormatter()
 
-    init(_ trackpad: Trackpad) {
+    init(_ trackpad: Trackpad, device: String) {
         self.trackpad = trackpad
+        self.device = device
         clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     }
 
-    func run(interval: Int, device: String) {
+    func run(interval: Int) {
         let screen = DistributedNotificationCenter.default()
         _ = screen.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             self.receive(.lock)
@@ -40,7 +42,7 @@ final class Daemon {
         }
         var peer: DispatchSourceRead?
         do {
-            peer = try Peer.listen(for: device) { self.receive(.handOver) }
+            peer = try Peer.listen(for: device) { self.receive($0 == .release ? .handOver : .handOverIfIdle) }
         } catch {
             print("\(clock.string(from: Date())) event=listen result=\(error)")
         }
@@ -69,6 +71,8 @@ final class Daemon {
         DispatchQueue.global().async {
             let result: String
             do {
+                // Not paired means another Mac may hold it. If the network is down, still try: the trackpad may be free.
+                if action == .connect && !self.trackpad.paired { try? Peer.ask(.releaseIfIdle, of: self.device) }
                 try self.trackpad.setConnected(action == .connect)
                 result = "ok"
             } catch {

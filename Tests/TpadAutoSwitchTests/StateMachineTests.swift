@@ -12,7 +12,7 @@ final class StateMachineTests: XCTestCase {
         }
     }
 
-    // Row 初期状態 / InactiveSafe
+    // Row 初期状態 / OnlyActiveStarts
     func testInitiallyLocked() {
         var m = StateMachine()
         run(&m, [(.retryTick, .none), (.disconnected, .none), (.didWake, .none), (.retryTick, .none)])
@@ -39,33 +39,35 @@ final class StateMachineTests: XCTestCase {
                  (.retryTick, .connect), (.connected, .none), (.retryTick, .none)])
     }
 
-    // Row ロックで解放 / EventuallyRelease
-    func testLockReleases() {
+    // Row ロック中に求められて手放す / EventuallyRelease, SoloProgress: keep it while locked, hand over when a Mac in use asks.
+    func testLockedMacHandsOverOnlyWhenAsked() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.connected, .none),
-                 (.lock, .release), (.disconnected, .none), (.retryTick, .none)])
+        run(&m, [(.unlock, .connect), (.connected, .none), (.handOverIfIdle, .none),
+                 (.lock, .none), (.retryTick, .none),
+                 (.handOverIfIdle, .release), (.disconnected, .none), (.retryTick, .none), (.handOverIfIdle, .none),
+                 (.unlock, .connect), (.connected, .none)])
+        var waiting = StateMachine()
+        run(&waiting, [(.handOverIfIdle, .none), (.retryTick, .none)])
     }
 
-    // Row 睡眠と復帰 / EventuallyRelease, SoloProgress
-    func testSleepReleasesAndWakeReconnects() {
-        var noLock = StateMachine()
-        run(&noLock, [(.unlock, .connect), (.connected, .none),
-                      (.willSleep, .release), (.disconnected, .none), (.retryTick, .none),
-                      (.didWake, .connect), (.connected, .none)])
-        var withLock = StateMachine()
-        run(&withLock, [(.unlock, .connect), (.connected, .none),
-                        (.willSleep, .release), (.disconnected, .none), (.lock, .none),
-                        (.didWake, .none), (.unlock, .connect), (.connected, .none)])
+    // Row 睡眠と復帰 / NoSteal, SoloProgress: the key stays, so waking up reconnects without pairing.
+    func testSleepKeepsAndWakeReconnects() {
+        var kept = StateMachine()
+        run(&kept, [(.unlock, .connect), (.connected, .none), (.willSleep, .none), (.lock, .none),
+                    (.didWake, .none), (.unlock, .none)])
+        var lost = StateMachine()
+        run(&lost, [(.unlock, .connect), (.connected, .none), (.willSleep, .none), (.disconnected, .none),
+                    (.retryTick, .none), (.didWake, .connect), (.connected, .none)])
     }
 
-    // Row ロックしたまま復帰 / InactiveSafe
+    // Row ロックしたまま復帰 / OnlyActiveStarts
     func testWakeWhileLockedDoesNotConnect() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.connected, .none), (.lock, .release), (.disconnected, .none),
+        run(&m, [(.unlock, .connect), (.lock, .none), (.disconnected, .none),
                  (.willSleep, .none), (.didWake, .none), (.retryTick, .none)])
     }
 
-    // Row 睡眠中の解除 / InactiveSafe: unlock and wake arrive in either order; connect only after both.
+    // Row 睡眠中の解除 / OnlyActiveStarts: unlock and wake arrive in either order; connect only after both.
     func testUnlockWhileAsleepWaitsForWake() {
         var m = StateMachine()
         run(&m, [(.willSleep, .none), (.unlock, .none), (.retryTick, .none), (.didWake, .connect)])
@@ -78,19 +80,17 @@ final class StateMachineTests: XCTestCase {
                  (.disconnected, .none), (.retryTick, .connect)])
     }
 
-    // Row 遅れて成功 / InactiveSafe, EventuallyRelease
-    func testLateConnectionIsReleased() {
+    // Row 遅れて成功 / NoSteal, SoloProgress: a connection that completes after the lock is kept until asked for.
+    func testLateConnectionIsKeptUntilAsked() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.lock, .none), (.connected, .release), (.disconnected, .none),
-                 (.retryTick, .none)])
-        var asleep = StateMachine()
-        run(&asleep, [(.unlock, .connect), (.willSleep, .none), (.connected, .release)])
+        run(&m, [(.unlock, .connect), (.lock, .none), (.connected, .none), (.retryTick, .none),
+                 (.handOverIfIdle, .release), (.disconnected, .none)])
     }
 
     // Row 切断中の解除 / SoloProgress: wait for the release to finish, then reconnect.
     func testUnlockDuringRelease() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.connected, .none), (.lock, .release),
+        run(&m, [(.unlock, .connect), (.connected, .none), (.lock, .none), (.handOverIfIdle, .release),
                  (.unlock, .none), (.retryTick, .none), (.disconnected, .connect), (.connected, .none)])
     }
 
@@ -100,7 +100,7 @@ final class StateMachineTests: XCTestCase {
         run(&inUse, [(.unlock, .connect), (.connected, .none),
                      (.disconnected, .none), (.retryTick, .connect), (.connected, .none)])
         var locked = StateMachine()
-        run(&locked, [(.unlock, .connect), (.connected, .none), (.lock, .release), (.disconnected, .none),
+        run(&locked, [(.unlock, .connect), (.connected, .none), (.lock, .none), (.disconnected, .none),
                       (.retryTick, .none)])
         // The daemon learns about link loss by reading the real connection on its next tick.
         var observed = StateMachine()
@@ -108,15 +108,11 @@ final class StateMachineTests: XCTestCase {
         XCTAssertEqual(observed.handle(.retryTick, observedConnection: false), .connect)
     }
 
-    // Not in VERIFICATION.md yet: the trackpad reconnecting to a locked Mac on its own must be handed back.
-    func testSpontaneousReconnectWhileLockedIsReleased() {
+    // Row 手放したあとの自発的な再接続 / YieldReleases: the trackpad coming back on its own is handed back.
+    func testSpontaneousReconnectAfterHandOverIsReleased() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.connected, .none), (.lock, .release), (.disconnected, .none),
-                 (.connected, .release)])
-        // The daemon sees it only as the observed connection on its next tick.
-        var observed = StateMachine()
-        run(&observed, [(.unlock, .connect), (.connected, .none), (.lock, .release), (.disconnected, .none)])
-        XCTAssertEqual(observed.handle(.retryTick, observedConnection: true), .release)
+        run(&m, [(.unlock, .connect), (.connected, .none), (.toggle, .release), (.disconnected, .none)])
+        XCTAssertEqual(m.handle(.retryTick, observedConnection: true), .release)
     }
 
     // Row switch で手放す / YieldReleases, YieldNoRetake: hand over, then stay off until the next unlock or wake.
@@ -153,10 +149,10 @@ final class StateMachineTests: XCTestCase {
         run(&waiting, [(.unlock, .connect), (.disconnected, .none), (.handOver, .none), (.retryTick, .connect)])
     }
 
-    // A release whose closeConnection did not take is retried on the next tick while still locked.
+    // A release whose closeConnection did not take is retried on the next tick.
     func testFailedReleaseRetriesOnTick() {
         var m = StateMachine()
-        run(&m, [(.unlock, .connect), (.connected, .none), (.lock, .release), (.connected, .none)])
+        run(&m, [(.unlock, .connect), (.connected, .none), (.toggle, .release), (.connected, .none)])
         XCTAssertEqual(m.handle(.retryTick, observedConnection: true), .release)
     }
 }
