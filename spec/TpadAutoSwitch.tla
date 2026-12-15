@@ -27,6 +27,8 @@ DidWake(m)   == Put(m, Schedule([s[m] EXCEPT !.sleeping = FALSE, !.yielded = FAL
 RetryTick(m) == Put(m, Schedule(s[m]))
 \* The user runs `switch` on m: hand the trackpad over if m holds it, otherwise try to take it now.
 Toggle(m)    == Put(m, Schedule([s[m] EXCEPT !.yielded = s[m].connected]))
+\* Another Mac on the LAN runs `switch`: m hands the trackpad over if it holds it.
+HandOver(m)  == s[m].connected /\ Put(m, Schedule([s[m] EXCEPT !.yielded = TRUE]))
 
 ConnectSuccess(m) ==
     /\ s[m].pending = "connect"
@@ -46,7 +48,7 @@ LinkLoss(m) ==
     /\ Put(m, [s[m] EXCEPT !.connected = FALSE])
 
 Next == \E m \in Macs :
-    \/ Lock(m) \/ Unlock(m) \/ WillSleep(m) \/ DidWake(m) \/ RetryTick(m) \/ Toggle(m)
+    \/ Lock(m) \/ Unlock(m) \/ WillSleep(m) \/ DidWake(m) \/ RetryTick(m) \/ Toggle(m) \/ HandOver(m)
     \/ ConnectSuccess(m) \/ ConnectTimeout(m) \/ Disconnect(m) \/ LinkLoss(m)
 
 Fairness == \A m \in Macs :

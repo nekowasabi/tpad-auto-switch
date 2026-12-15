@@ -16,7 +16,7 @@ final class Daemon {
         clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     }
 
-    func run(interval: Int) {
+    func run(interval: Int, device: String) {
         let screen = DistributedNotificationCenter.default()
         _ = screen.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             self.receive(.lock)
@@ -38,8 +38,15 @@ final class Daemon {
         _ = Timer.scheduledTimer(withTimeInterval: TimeInterval(interval), repeats: true) { _ in
             self.receive(!self.machine.locked && !screenUnlocked() ? .lock : .retryTick)
         }
+        var peer: DispatchSourceRead?
+        do {
+            peer = try Peer.listen(for: device) { self.receive(.handOver) }
+        } catch {
+            print("\(clock.string(from: Date())) event=listen result=\(error)")
+        }
         receive(screenUnlocked() ? .unlock : .lock)
         RunLoop.main.run()
+        _ = peer
     }
 
     private func log(_ event: String, _ action: StateMachine.Action, _ result: String) {

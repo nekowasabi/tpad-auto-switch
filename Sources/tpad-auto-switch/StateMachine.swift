@@ -3,6 +3,8 @@ struct StateMachine {
         case lock, unlock, willSleep, didWake, retryTick, connected, disconnected
         /// The user ran `switch`: hand the trackpad over if this Mac holds it, otherwise take it now.
         case toggle
+        /// Another Mac on the LAN ran `switch`: hand the trackpad over if this Mac holds it, otherwise ignore.
+        case handOver
     }
 
     enum Action {
@@ -25,6 +27,9 @@ struct StateMachine {
         case .didWake: sleeping = false; yielded = false
         case .retryTick: break
         case .toggle: yielded = connected
+        case .handOver:
+            guard connected else { return .none }
+            yielded = true
         case .connected:
             connected = true
             let failedRelease = pending == .release

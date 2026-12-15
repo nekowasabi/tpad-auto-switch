@@ -18,6 +18,7 @@ A と B は同じトラックパッドを登録した Mac。以下は合格条�
 | 外部切断 | SoloProgress | testDisconnectedRetries | A の接続中に機器の電源を切り、再投入。B をロックしたまま A が再試行する |
 | ロック中の自発的な再接続 | InactiveSafe（接続の発生自体はモデル外） | testSpontaneousReconnectWhileLockedIsReleased | A をロックしたまま機器の電源を入れ直す。A に再接続された場合は次の確認で手放す |
 | switch で手放す | YieldReleases, YieldNoRetake | testToggleWhileConnectedHandsOver | A で switch。A が切断し、ロック解除かスリープ復帰まで取り返さない。その間に B が取得できる |
+| 別の Mac の switch で手放す | YieldReleases, YieldNoRetake | testHandOverReleasesOnlyWhenConnected | 同じネットワークの B で switch。A がつないでいれば切断し、ロック解除かスリープ復帰まで取り返さない。つないでいなければ何もしない |
 | switch で取りに行く | SoloProgress | testToggleWhileDisconnectedConnectsNow | A が手放したあと B で switch。周期を待たずに接続を試みる。ロック中の switch は何もしない |
 | 設定 | モデル外 | testDeviceOnlyUsesDefaultRetryInterval, testReadsBothKeysWithCommentsBlankLinesAndQuotes, testRejectsInvalidInput | 両機で同じアドレスを使う。未指定の間隔は10秒。設定なし、不正な値、未知・重複キーは status が理由を表示して非0終了する |
 | 開始と停止 | モデル外 | 対象外 | 両機で start 後にログを確認し、restart で pid が変わり、stop 後に常駐が止まることを確認する |

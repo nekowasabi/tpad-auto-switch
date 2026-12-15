@@ -143,6 +143,16 @@ final class StateMachineTests: XCTestCase {
         run(&locked, [(.toggle, .none), (.retryTick, .none)])
     }
 
+    // Row 別の Mac の switch で手放す / YieldReleases, YieldNoRetake: a holder hands over; a non-holder ignores it.
+    func testHandOverReleasesOnlyWhenConnected() {
+        var holder = StateMachine()
+        run(&holder, [(.unlock, .connect), (.connected, .none),
+                      (.handOver, .release), (.disconnected, .none), (.retryTick, .none),
+                      (.unlock, .connect), (.connected, .none)])
+        var waiting = StateMachine()
+        run(&waiting, [(.unlock, .connect), (.disconnected, .none), (.handOver, .none), (.retryTick, .connect)])
+    }
+
     // A release whose closeConnection did not take is retried on the next tick while still locked.
     func testFailedReleaseRetriesOnTick() {
         var m = StateMachine()

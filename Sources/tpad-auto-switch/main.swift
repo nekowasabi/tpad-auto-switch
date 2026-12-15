@@ -13,15 +13,23 @@ func waitFor(_ trackpad: Trackpad, connected target: Bool, seconds: Double) -> B
     return trackpad.connected == target
 }
 
-func switchTrackpad(_ trackpad: Trackpad, daemonRunning: Bool) throws {
+func switchTrackpad(_ trackpad: Trackpad, device: String, daemonRunning: Bool) throws {
     guard daemonRunning else { throw AppError("デーモンが動いていません。先に start を実行してください") }
     let wasConnected = trackpad.connected
+    if !wasConnected {
+        do {
+            try Peer.requestRelease(of: device)
+            Thread.sleep(forTimeInterval: 1.5) // the holder disconnects in about 1 s; connecting earlier only times out
+        } catch {
+            FileHandle.standardError.write(Data("tpad-auto-switch: \(error.localizedDescription)\n".utf8))
+        }
+    }
     DistributedNotificationCenter.default().postNotificationName(switchNotification, object: nil, deliverImmediately: true)
     // connect can take ~15 s to time out when another Mac holds the trackpad
     guard waitFor(trackpad, connected: !wasConnected, seconds: 20) else {
         throw AppError(wasConnected
             ? "デーモンが手放しませんでした。ログ（make log）を確かめてください"
-            : "つなげませんでした。ほかの Mac がつないでいるなら、その Mac で switch を実行してください")
+            : "つなげませんでした。つないでいる Mac が同じネットワークにいないなら、その Mac で switch を実行してください")
     }
     print(wasConnected
         ? "手放しました。次のロック解除かスリープ復帰まで、この Mac はつなぎ直しません"
@@ -73,8 +81,8 @@ func run() throws {
     if command != .daemon && ProcessInfo.processInfo.environment[disclaimedKey] == nil { try respawnDisclaimed() }
     let trackpad = try Trackpad(config.device)
     switch command {
-    case .daemon: return Daemon(trackpad).run(interval: config.retryIntervalSeconds)
-    case .switch: try switchTrackpad(trackpad, daemonRunning: agent.running)
+    case .daemon: return Daemon(trackpad).run(interval: config.retryIntervalSeconds, device: config.device)
+    case .switch: try switchTrackpad(trackpad, device: config.device, daemonRunning: agent.running)
     default: break
     }
     print("device=\(config.device) paired=\(trackpad.paired) connected=\(trackpad.connected) daemon=\(agent.running ? "running" : "stopped")")
