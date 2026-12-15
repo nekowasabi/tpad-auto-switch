@@ -13,7 +13,7 @@ LOG    := $(HOME)/Library/Logs/tpad-auto-switch.log
 SPEC   := spec/TpadAutoSwitch.tla
 
 .DEFAULT_GOAL := dev
-.PHONY: dev help build test spec install uninstall start stop restart switch status log need-macos
+.PHONY: dev help build check test spec install uninstall start stop restart switch status log need-macos
 
 dev: test install ## テストのあと CLI をインストールし、daemon を再起動する（既定）
 
@@ -24,7 +24,10 @@ help: ## 利用可能なターゲット一覧を表示する
 build: need-macos ## リリースビルドを作る（.build/release/tpad-auto-switch）
 	swift build -c release
 
-test: build spec ## swift test と形式検証（everystate）を実行する
+check: ## リポジトリの検査（scripts/check.sh）を実行する
+	bash scripts/check.sh
+
+test: check build spec ## 検査・swift test・形式検証（everystate）を実行する
 	swift test
 
 spec: ## TLA+ の仕様を everystate で検査する（違反時は終了コード 12）
