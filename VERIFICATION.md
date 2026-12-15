@@ -20,6 +20,7 @@ A と B は同じトラックパッドを登録した Mac。以下は合格条�
 | switch で手放す | YieldReleases, YieldNoRetake | testToggleWhileConnectedHandsOver | A で switch。A が切断し、ロック解除かスリープ復帰まで取り返さない。その間に B が取得できる |
 | 別の Mac の switch で手放す | YieldReleases, YieldNoRetake | testHandOverReleasesOnlyWhenConnected | 同じネットワークの B で switch。A がつないでいれば切断し、ロック解除かスリープ復帰まで取り返さない。つないでいなければ何もしない |
 | switch で取りに行く | SoloProgress | testToggleWhileDisconnectedConnectsNow | A が手放したあと B で switch。周期を待たずに接続を試みる。ロック中の switch は何もしない |
+| 自分の合図を無視 | モデル外 | testRequestIsAcceptedOnlyFromAnotherMacForTheSameDevice | B で switch。B 自身の合図が遅れて届いても、B は手放さない |
 | 設定 | モデル外 | testDeviceOnlyUsesDefaultRetryInterval, testReadsBothKeysWithCommentsBlankLinesAndQuotes, testRejectsInvalidInput | 両機で同じアドレスを使う。未指定の間隔は10秒。設定なし、不正な値、未知・重複キーは status が理由を表示して非0終了する |
 | 開始と停止 | モデル外 | 対象外 | 両機で start 後にログを確認し、restart で pid が変わり、stop 後に常駐が止まることを確認する |
 
@@ -78,6 +79,6 @@ Mac ごとにロックと睡眠を独立に記憶し、両方が解除された�
 
 ## 公平性と適用範囲
 
-周期処理・接続試行の完了・切断の完了には弱公平性を置く。空き状態での接続成功には強公平性を置く。空き状態での試行が何度も可能なら、いつかは成功するとの仮定である。使用中の Mac が1台に落ち着いたときの再取得を検査する。機器の電源断が続く場合、再ペアリングが必要な場合、通知の欠落、睡眠前に切断が間に合うかどうかはこの仮定では保証できない。
+周期処理・接続試行の完了・切断の完了には弱公平性を置く。空き状態での接続成功には強公平性を置く。空き状態での試行が何度も可能なら、いつかは成功するとの仮定である。使用中の Mac が1台に落ち着いたときの再取得を検査する。機器の電源断が続く場合、ペアリングに失敗し続ける場合、通知の欠落、睡眠前に切断が間に合うかどうかはこの仮定では保証できない。
 
 先客がいれば接続成功は起きず、試行はタイムアウトする。この制約は機器についての仮定であり、モデル検査で実機の挙動を証明することはできない。NoSteal は使用中の先客が解放を開始していない限り、外部切断を除いて接続が続くことを確認する。SoloProgress は外部切断も起こり得るため、接続が永久に続くことまでは要求しない。切断命令の失敗はモデル外で、実装ではロックまたは睡眠中に次の周期で再試行する。
